@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Camping Merda</title>
+<style>
+body{margin:0;font-family:sans-serif;background:#0b1d3a;color:#fff;text-align:center}
+canvas{background:linear-gradient(#12315f,#cfe8ff);width:100%;max-width:720px;display:block;margin:8px auto;border-radius:8px;touch-action:none}
+button{font-size:18px;padding:10px 18px;margin:4px;border:0;border-radius:8px;background:#e63946;color:#fff;cursor:pointer}
+input,textarea,select{font-size:16px;padding:6px;margin:3px;border-radius:6px;border:0;max-width:90%}
+#res{max-width:700px;margin:auto;text-align:left;padding:8px}
+.r{background:#16294d;border-radius:8px;padding:6px 10px;margin:5px 0}
+</style></head><body>
+<h2>🎄 Camping Merda 🎄</h2>
+<div>Monedes: <b id="co">0</b> | Distància: <b id="di">0</b> m | Rang: <b id="ra">Bronze</b></div>
+<canvas id="c" width="720" height="320"></canvas>
+<div>Toca la pantalla o prem ESPAI per saltar</div>
+<button onclick="start()">Jugar</button>
+<div id="res">
+<h3>Ressenyes</h3>
+<input id="nom" placeholder="El teu nom" maxlength="20">
+<select id="est"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select> estrelles<br>
+<textarea id="com" placeholder="Comentari" rows="2" cols="30" maxlength="200"></textarea><br>
+<button onclick="envia()">Enviar ressenya</button>
+<div id="llista">Carregant...</div>
+</div>
+<script>
+const URL_SB="https://ibeswvettxajxovrxwzc.supabase.co";
+const KEY_SB="sb_publishable_D1cLP0ayyE06Anp8yRDRIg_ouR_ICEI";
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+let coins=+localStorage.coins||0,run=false,dist=0,t0=0,y,vy,obs,mon,neu=[];
+for(let i=0;i<60;i++)neu.push({x:Math.random()*720,y:Math.random()*320,s:1+Math.random()*2});
+const rangs=[[0,"Bronze"],[150,"Plata"],[400,"Platino"],[800,"Oro"],[1500,"Diamante"],[3000,"Safiro"]];
+function rang(d){let r="Bronze";for(const a of rangs)if(d>=a[0])r=a[1];return r}
+function start(){run=true;dist=0;y=250;vy=0;obs=[];mon=[];t0=performance.now();loop()}
+function salta(){if(run&&y>=250)vy=-13}
+addEventListener('keydown',e=>{if(e.code=="Space"){e.preventDefault();salta()}});
+cv.addEventListener('pointerdown',salta);
+let fr=0;
+function loop(){
+ if(!run)return;fr++;
+ vy+=0.7;y+=vy;if(y>250){y=250;vy=0}
+ dist=Math.floor((performance.now()-t0)/500);
+ if(fr%90==0)obs.push({x:720,w:30,h:30+Math.random()*25});
+ if(fr%70==0)mon.push({x:720,y:150+Math.random()*80});
+ obs.forEach(o=>o.x-=5);mon.forEach(m=>m.x-=5);
+ for(const o of obs)if(o.x<80&&o.x+o.w>50&&y+30>290-o.h){run=false}
+ mon=mon.filter(m=>{if(m.x<80&&m.x>40&&Math.abs(m.y-y)<35){coins++;return false}return m.x>-20});
+ obs=obs.filter(o=>o.x>-40);
+ x.clearRect(0,0,720,320);
+ x.fillStyle="#fff";neu.forEach(n=>{n.y+=n.s;if(n.y>320)n.y=0;x.fillRect(n.x,n.y,3,3)});
+ x.fillStyle="#fff";x.fillRect(0,290,720,30);
+ x.fillStyle="#7b4a1e";x.fillRect(50,y,30,30);
+ x.fillStyle="#2a9d4a";obs.forEach(o=>x.fillRect(o.x,290-o.h,o.w,o.h));
+ x.fillStyle="gold";mon.forEach(m=>{x.beginPath();x.arc(m.x,m.y,9,0,7);x.fill()});
+ document.getElementById('co').textContent=coins;
+ document.getElementById('di').textContent=dist;
+ document.getElementById('ra').textContent=rang(dist);
+ localStorage.coins=coins;
+ if(run)requestAnimationFrame(loop);else{x.fillStyle="#000a";x.fillRect(0,0,720,320);x.fillStyle="#fff";x.font="30px sans-serif";x.fillText("Fi! "+dist+" m - "+rang(dist),240,160)}
+}
+const H={apikey:KEY_SB,"Content-Type":"application/json"};
+function esc(s){return String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+async function carrega(){
+ try{
+  const r=await fetch(URL_SB+"/rest/v1/resenyes?select=*&order=creat.desc&limit=20",{headers:H});
+  const d=await r.json();
+  document.getElementById('llista').innerHTML=d.length?d.map(a=>'<div class="r">'+"⭐".repeat(a.estrelles)+" <b>"+esc(a.nom)+"</b><br>"+esc(a.comentari)+"</div>").join(""):"Encara no hi ha ressenyes.";
+ }catch(e){document.getElementById('llista').textContent="No s'han pogut carregar."}
+}
+async function envia(){
+ const nom=document.getElementById('nom').value.trim()||"Anònim";
+ const com=document.getElementById('com').value.trim();
+ if(!com){alert("Escriu un comentari");return}
+ const r=await fetch(URL_SB+"/rest/v1/resenyes",{method:"POST",headers:{...H,Prefer:"return=minimal"},body:JSON.stringify({nom:nom,estrelles:+document.getElementById('est').value,comentari:com})});
+ if(r.ok){document.getElementById('com').value="";carrega()}else alert("Error en enviar")
+}
+carrega();
+</script></body></html>
